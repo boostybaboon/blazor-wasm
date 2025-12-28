@@ -1,0 +1,170 @@
+@page "/"
+@using BlazorNotes.Models
+@using BlazorNotes.Services
+@using BlazorNotes.Components
+@inject NoteService NoteService
+@implements IAsyncDisposable
+
+<div class="container">
+    <div class="page-header">
+        <h1>📝 My Notes & Tasks</h1>
+        <p class="lead">Manage your notes and tasks offline. Changes are saved automatically.</p>
+    </div>
+
+    @if (ShowForm)
+    {
+        <NoteForm EditingNote="@EditingNote" 
+                  OnSubmit="HandleFormSubmit" 
+                  OnCancel="CloseForm" />
+    }
+    else
+    {
+        <button class="btn btn-primary btn-lg mb-3" @onclick="OpenForm">
+            + New Note
+        </button>
+    }
+
+    <FilterBar CurrentFilter="@CurrentFilter"
+               SearchQuery="@SearchQuery"
+               OnFilterChanged="HandleFilterChanged"
+               OnSearchChanged="HandleSearchChanged" />
+
+    <NoteList Notes="@DisplayedNotes" 
+              SearchQuery="@SearchQuery"
+              OnEdit="HandleEditNote"
+              OnToggleComplete="HandleToggleComplete"
+              OnArchive="HandleArchive"
+              OnDelete="HandleDelete" />
+</div>
+
+@code {
+    private string CurrentFilter = "active";
+    private string SearchQuery = string.Empty;
+    private bool ShowForm = false;
+    private Note? EditingNote = null;
+    private List<Note> DisplayedNotes = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await NoteService.InitializeAsync();
+        NoteService.OnNotesChanged += RefreshDisplay;
+        RefreshDisplay();
+    }
+
+    private void RefreshDisplay()
+    {
+        DisplayedNotes = CurrentFilter switch
+        {
+            "completed" => NoteService.GetCompletedNotes(),
+            "archived" => NoteService.GetArchivedNotes(),
+            _ => string.IsNullOrWhiteSpace(SearchQuery) 
+                ? NoteService.GetActiveNotes() 
+                : NoteService.SearchNotes(SearchQuery)
+        };
+        StateHasChanged();
+    }
+
+    private void OpenForm()
+    {
+        EditingNote = null;
+        ShowForm = true;
+    }
+
+    private void CloseForm()
+    {
+        ShowForm = false;
+        EditingNote = null;
+    }
+
+    private void HandleFormSubmit((string title, string content) data)
+    {
+        if (EditingNote != null)
+        {
+            NoteService.UpdateNote(EditingNote.Id, data.title, data.content);
+        }
+        else
+        {
+            NoteService.AddNote(data.title, data.content);
+        }
+        
+        CloseForm();
+        RefreshDisplay();
+    }
+
+    private void HandleFilterChanged(string filter)
+    {
+        CurrentFilter = filter;
+        SearchQuery = string.Empty;
+        RefreshDisplay();
+    }
+
+    private void HandleSearchChanged(string query)
+    {
+        SearchQuery = query;
+        RefreshDisplay();
+    }
+
+    private void HandleEditNote(Note note)
+    {
+        EditingNote = note;
+        ShowForm = true;
+    }
+
+    private void HandleToggleComplete(int id)
+    {
+        NoteService.ToggleComplete(id);
+        RefreshDisplay();
+    }
+
+    private void HandleArchive(int id)
+    {
+        NoteService.ArchiveNote(id);
+        RefreshDisplay();
+    }
+
+    private void HandleDelete(int id)
+    {
+        NoteService.DeleteNote(id);
+        RefreshDisplay();
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        NoteService.OnNotesChanged -= RefreshDisplay;
+        await ValueTask.CompletedTask;
+    }
+}
+
+<style>
+.container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px;
+}
+
+.page-header {
+    text-align: center;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.page-header h1 {
+    margin-bottom: 8px;
+    color: #333;
+}
+
+.page-header .lead {
+    color: #666;
+    margin-bottom: 0;
+}
+
+.mb-3 {
+    margin-bottom: 24px;
+}
+
+.btn-lg {
+    padding: 12px 24px;
+    font-size: 1.1rem;
+}
+</style>

@@ -1,0 +1,68 @@
+@using BlazorNotes.Models
+
+<div class="note-list-container">
+    @if (string.IsNullOrWhiteSpace(SearchQuery) && Notes.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No notes yet. Create your first note to get started!</p>
+        </div>
+    }
+    else if (Notes.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No notes match your search.</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var note in Notes)
+        {
+            <NoteCard 
+                Note="note"
+                OnEdit="OnEdit"
+                OnToggleComplete="OnToggleComplete"
+                OnArchive="OnArchive"
+                OnDelete="OnDelete" />
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public List<Note> Notes { get; set; } = new();
+
+    [Parameter]
+    public string SearchQuery { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<Note> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnToggleComplete { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnArchive { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnDelete { get; set; }
+}
+
+<style>
+.note-list-container {
+    padding: 16px 0;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 48px 16px;
+    color: #666;
+    background: #f9f9f9;
+    border-radius: 8px;
+    border: 2px dashed #ddd;
+}
+
+.empty-state p {
+    margin: 0;
+    font-size: 1.1rem;
+}
+</style>
